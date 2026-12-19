@@ -1,0 +1,4 @@
+APP="radarr"
+PORT=7878
+API="v3"
+VERSION="7.0.3.10918"

@@ -15,7 +15,7 @@ def ready():
 def bootstrap():
     status = wait(ready)
     print(json.dumps({'version':status['version'],'name':status['appName'],'arch':os.uname().machine}))
-    assert status['version'].startswith(VERSION), status['version']
+    assert status['version']==VERSION, status['version']
     try:
         api('system/status',token='bad')
     except HTTPError as exc:
@@ -47,11 +47,17 @@ def seed():
     a,b=sorted(api('movie'),key=lambda m:m['tmdbId'])
     assert [a['tmdbId'],b['tmdbId']]==[990001,990002]
     path=Path(a['path'])/'Quartz Meadow (2024) HDTV-720p.mkv'
-    media(path)
+    if len(sys.argv)>2 and not (exchange/'event.json').exists():
+        from delivery import import_file
+        source=Path('/data/staging')/path.name
+        media(source)
+        import_file(command,a,source)
+    elif not (exchange/'event.json').exists():
+        media(path)
     command('RescanMovie',movieId=a['id'])
     a=api('movie/'+str(a['id']))
     assert a['hasFile'] and not b['hasFile'] and b['monitored']
-    assert api('moviefile/'+str(a['movieFileId']))['path']==str(path)
+    assert Path(api('moviefile/'+str(a['movieFileId']))['path']).is_file()
     if not b['tags']:
         b['tags']=[api('tag',{'label':'original'})['id']]
         api('movie/'+str(b['id']),b,'PUT')
@@ -72,3 +78,5 @@ elif action=='seed':
 else:
     data=json.loads(manifest.read_text())
     assert effect(data)==(action=='assert'), 'unexpected extension effect'
+
+
